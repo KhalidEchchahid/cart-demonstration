@@ -1,0 +1,25 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<div class="text-center mt-5">
+    <h1 class="display-4">Welcome to Our E-Commerce Store</h1>
+    <p class="lead">This is a minimal e-commerce cart demonstration using .NET Razor Pages</p>
+    <div class="mt-4">
+        <a href="/Products" class="btn btn-primary btn-lg">Browse Products</a>
+        <a href="/Cart" class="btn btn-outline-secondary btn-lg">View Cart</a>
+    </div>
+    
+    <div class="card mt-5 mx-auto" style="max-width: 600px;">
+        <div class="card-body">
+            <h5 class="card-title">Learning Objectives</h5>
+            <ul class="list-unstyled text-start">
+                <li>✅ <strong>Cookies (Server-Side):</strong> Cart data stored in HTTP cookies, managed by the server</li>
+                <li>✅ <strong>LocalStorage (Client-Side):</strong> Cart data stored in browser's LocalStorage using JavaScript</li>
+                <li>✅ Toggle between both methods to see the differences</li>
+            </ul>
+        </div>
+    </div>
+</div>

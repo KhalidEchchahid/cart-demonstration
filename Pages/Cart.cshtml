@@ -1,0 +1,267 @@
+@page
+@model EcommerceCart.Pages.CartModel
+@{
+    ViewData["Title"] = "Shopping Cart";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Shopping Cart</h1>
+        <a href="/Products" class="btn btn-outline-primary">Continue Shopping</a>
+    </div>
+
+    <!-- Storage Method Toggle -->
+    <div class="card mb-4 bg-light">
+        <div class="card-body">
+            <h5 class="card-title">Storage Method</h5>
+            <div class="btn-group" role="group">
+                <input type="radio" class="btn-check" name="storageMethod" id="cookieStorage" checked autocomplete="off">
+                <label class="btn btn-outline-primary" for="cookieStorage" onclick="switchToCookies()">
+                    <i class="bi bi-database"></i> Cookies (Server-Side)
+                </label>
+
+                <input type="radio" class="btn-check" name="storageMethod" id="localStorageMethod" autocomplete="off">
+                <label class="btn btn-outline-success" for="localStorageMethod" onclick="switchToLocalStorage()">
+                    <i class="bi bi-browser-chrome"></i> LocalStorage (Client-Side)
+                </label>
+            </div>
+            <small class="d-block mt-2 text-muted">
+                <strong>Current:</strong> <span id="currentStorageMethod">Cookies</span>
+            </small>
+        </div>
+    </div>
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            @TempData["Message"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Cookie-based Cart (Server-Side) -->
+    <div id="cookieCart">
+        @if (Model.CartItems.Any())
+        {
+            <div class="card mb-3">
+                <div class="card-body">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.CartItems)
+                            {
+                                <tr>
+                                    <td>@item.ProductName</td>
+                                    <td>$@item.Price.ToString("F2")</td>
+                                    <td>
+                                        <form method="post" asp-page-handler="UpdateQuantity" class="d-inline">
+                                            <input type="hidden" name="productId" value="@item.ProductId" />
+                                            <input type="number" name="quantity" value="@item.Quantity" min="1" 
+                                                   class="form-control d-inline-block" style="width: 80px;" 
+                                                   onchange="this.form.submit()">
+                                        </form>
+                                    </td>
+                                    <td><strong>$@item.Total.ToString("F2")</strong></td>
+                                    <td>
+                                        <form method="post" asp-page-handler="RemoveItem" class="d-inline">
+                                            <input type="hidden" name="productId" value="@item.ProductId" />
+                                            <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-end"><strong>Total:</strong></td>
+                                <td colspan="2"><strong>$@Model.CartTotal.ToString("F2")</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <div class="d-flex justify-content-between mt-3">
+                        <form method="post" asp-page-handler="ClearCart">
+                            <button type="submit" class="btn btn-outline-danger">Clear Cart</button>
+                        </form>
+                        <button class="btn btn-success">Proceed to Checkout</button>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                <h4>Your cart is empty</h4>
+                <p>Add some products to your cart to see them here.</p>
+            </div>
+        }
+    </div>
+
+    <!-- LocalStorage-based Cart (Client-Side) -->
+    <div id="localStorageCart" style="display: none;">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div id="localStorageCartContent">
+                    <!-- Content will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentStorage = 'cookie';
+
+    function switchToCookies() {
+        currentStorage = 'cookie';
+        document.getElementById('cookieCart').style.display = 'block';
+        document.getElementById('localStorageCart').style.display = 'none';
+        document.getElementById('currentStorageMethod').textContent = 'Cookies (Server-Side)';
+    }
+
+    function switchToLocalStorage() {
+        currentStorage = 'localStorage';
+        document.getElementById('cookieCart').style.display = 'none';
+        document.getElementById('localStorageCart').style.display = 'block';
+        document.getElementById('currentStorageMethod').textContent = 'LocalStorage (Client-Side)';
+        loadLocalStorageCart();
+    }
+
+    // LocalStorage Cart Management
+    function getLocalStorageCart() {
+        const cart = localStorage.getItem('shoppingCart');
+        return cart ? JSON.parse(cart) : [];
+    }
+
+    function saveLocalStorageCart(cart) {
+        localStorage.setItem('shoppingCart', JSON.stringify(cart));
+    }
+
+    function loadLocalStorageCart() {
+        const cart = getLocalStorageCart();
+        const container = document.getElementById('localStorageCartContent');
+        
+        if (cart.length === 0) {
+            container.innerHTML = `
+                <div class="alert alert-warning">
+                    <h4>Your cart is empty (LocalStorage)</h4>
+                    <p>Add some products to your cart using the LocalStorage method.</p>
+                    <button class="btn btn-primary" onclick="switchToCookies()">Switch to Cookies to see server-side cart</button>
+                </div>
+            `;
+            return;
+        }
+
+        let total = 0;
+        let html = `
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Total</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        cart.forEach((item, index) => {
+            const itemTotal = item.price * item.quantity;
+            total += itemTotal;
+            html += `
+                <tr>
+                    <td>${item.productName}</td>
+                    <td>$${item.price.toFixed(2)}</td>
+                    <td>
+                        <input type="number" value="${item.quantity}" min="1" 
+                               class="form-control d-inline-block" style="width: 80px;" 
+                               onchange="updateLocalStorageQuantity(${item.productId}, this.value)">
+                    </td>
+                    <td><strong>$${itemTotal.toFixed(2)}</strong></td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" onclick="removeFromLocalStorage(${item.productId})">Remove</button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        html += `
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="text-end"><strong>Total:</strong></td>
+                        <td colspan="2"><strong>$${total.toFixed(2)}</strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+            <div class="d-flex justify-content-between mt-3">
+                <button class="btn btn-outline-danger" onclick="clearLocalStorageCart()">Clear Cart</button>
+                <button class="btn btn-success">Proceed to Checkout</button>
+            </div>
+        `;
+
+        container.innerHTML = html;
+    }
+
+    function updateLocalStorageQuantity(productId, quantity) {
+        let cart = getLocalStorageCart();
+        const item = cart.find(c => c.productId === productId);
+        
+        if (item) {
+            if (quantity <= 0) {
+                cart = cart.filter(c => c.productId !== productId);
+            } else {
+                item.quantity = parseInt(quantity);
+            }
+            saveLocalStorageCart(cart);
+            loadLocalStorageCart();
+        }
+    }
+
+    function removeFromLocalStorage(productId) {
+        let cart = getLocalStorageCart();
+        cart = cart.filter(c => c.productId !== productId);
+        saveLocalStorageCart(cart);
+        loadLocalStorageCart();
+    }
+
+    function clearLocalStorageCart() {
+        localStorage.removeItem('shoppingCart');
+        loadLocalStorageCart();
+    }
+
+    // Add to LocalStorage from Products page (we'll add this functionality)
+    window.addToLocalStorageCart = function(productId, productName, price, quantity) {
+        let cart = getLocalStorageCart();
+        const existingItem = cart.find(c => c.productId === productId);
+        
+        if (existingItem) {
+            existingItem.quantity += quantity;
+        } else {
+            cart.push({
+                productId: productId,
+                productName: productName,
+                price: price,
+                quantity: quantity
+            });
+        }
+        
+        saveLocalStorageCart(cart);
+        return cart.reduce((sum, item) => sum + item.quantity, 0);
+    };
+</script>
+
+<style>
+    .btn-check:checked + .btn {
+        font-weight: bold;
+    }
+</style>
